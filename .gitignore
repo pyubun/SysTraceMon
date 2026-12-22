@@ -1,0 +1,32 @@
+# Build artifacts
+build/
+*.exe
+*.obj
+*.o
+*.a
+*.lib
+*.dll
+
+# Runtime data (may contain personal process history)
+data/
+logs/
+*.bin
+*.bin.tmp
+systrace_*.bin
+systrace_*.bin.tmp
+
+# Local tooling / environment-specific config
+svcmgr.rules.json
+定制说明.md
+preview.html
+
+# IDE / editor
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc

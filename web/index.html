@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SysTrace</title>
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+<header>
+  <div class="logo">
+    <img class="logo-icon" src="/logo.svg" alt="SysTrace">
+    <h1>Sys<span>Trace</span></h1>
+    <button class="hist-entry" id="hist-open" title="查看7天历史记录与数据分析">历史分析</button>
+  </div>
+  <button class="theme-toggle" id="theme-toggle" title="切换明暗主题" aria-label="切换明暗主题"></button>
+  <div class="realtime-cards" id="realtime">
+    <div class="rt-card cpu-card">
+      <div class="rt-icon">C</div>
+      <div class="rt-body">
+        <div class="rt-label">CPU</div>
+        <div class="rt-value" id="rt-cpu">--</div>
+        <div class="rt-mini"><div class="rt-fill" id="rt-cpu-fill" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="rt-card mem-card">
+      <div class="rt-icon">存</div>
+      <div class="rt-body">
+        <div class="rt-label">内存</div>
+        <div class="rt-value" id="rt-mem">--</div>
+        <div class="rt-mini"><div class="rt-fill" id="rt-mem-fill" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="rt-card gpu-card">
+      <div class="rt-icon">G</div>
+      <div class="rt-body">
+        <div class="rt-label">GPU</div>
+        <div class="rt-value" id="rt-gpu">--</div>
+        <div class="rt-mini"><div class="rt-fill" id="rt-gpu-fill" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="rt-card dr-card">
+      <div class="rt-icon">读</div>
+      <div class="rt-body">
+        <div class="rt-label">磁盘读</div>
+        <div class="rt-value" id="rt-dr">--</div>
+        <div class="rt-sub" id="rt-dr-resp" title="磁盘响应时间">响应 --</div>
+      </div>
+    </div>
+    <div class="rt-card dw-card">
+      <div class="rt-icon">写</div>
+      <div class="rt-body">
+        <div class="rt-label">磁盘写</div>
+        <div class="rt-value" id="rt-dw">--</div>
+      </div>
+    </div>
+    <div class="rt-card nu-card">
+      <div class="rt-icon">&#8593;</div>
+      <div class="rt-body">
+        <div class="rt-label">上传</div>
+        <div class="rt-value" id="rt-nu">--</div>
+      </div>
+    </div>
+    <div class="rt-card nd-card">
+      <div class="rt-icon">&#8595;</div>
+      <div class="rt-body">
+        <div class="rt-label">下载</div>
+        <div class="rt-value" id="rt-nd">--</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="section">
+  <div class="section-header">
+    <div class="section-title">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="14" height="14" rx="2"/><rect x="3" y="4" width="2" height="8" rx="1"/><rect x="6.5" y="3" width="2" height="9" rx="1"/><rect x="10" y="5" width="2" height="7" rx="1"/></svg>
+      资源热力图
+    </div>
+    <div class="metric-tabs" id="metric-tabs">
+      <button class="metric-tab active" data-metric="cpu">CPU</button>
+      <button class="metric-tab" data-metric="mem">内存</button>
+      <button class="metric-tab" data-metric="gpu">GPU</button>
+      <button class="metric-tab" data-metric="dpc">DPC/中断</button>
+      <button class="metric-tab" data-metric="dr">磁盘读</button>
+      <button class="metric-tab" data-metric="dw">磁盘写</button>
+      <button class="metric-tab" data-metric="drsp">磁盘响应</button>
+      <button class="metric-tab" data-metric="nu">上传</button>
+      <button class="metric-tab" data-metric="nd">下载</button>
+    </div>
+  </div>
+  <div class="heatmap-container">
+    <div class="skeleton-overlay" id="skeleton">
+      <div class="skel-bar"></div><div class="skel-bar"></div><div class="skel-bar"></div><div class="skel-bar"></div><div class="skel-bar"></div><div class="skel-bar"></div>
+    </div>
+    <canvas id="heatmap" tabindex="0"></canvas>
+    <div class="tooltip" id="tooltip"></div>
+    <div class="legend">
+      <div class="legend-item"><div class="swatch" style="background:linear-gradient(90deg,#4ecdc4,#38b2ac)"></div>低</div>
+      <div class="legend-item"><div class="swatch" style="background:linear-gradient(90deg,#ffe66d,#fbbf24)"></div>中</div>
+      <div class="legend-item"><div class="swatch" style="background:linear-gradient(90deg,#ff9f43,#fb923c)"></div>高</div>
+      <div class="legend-item"><div class="swatch" style="background:linear-gradient(90deg,#e94560,#f87171)"></div>极高</div>
+      <div class="legend-item"><div class="swatch" style="background:#2a2a3a"></div>无数据</div>
+    </div>
+  </div>
+  <div class="event-list" id="event-list"></div>
+  <div class="zoom-bar" id="zoom-bar">
+    <span class="zoom-range" id="zoom-range"></span>
+    <button class="zoom-reset" id="zoom-reset">重置缩放</button>
+  </div>
+  <div class="time-controls" id="time-controls">
+    <div class="time-left">
+      <div class="quick-presets">
+        <button class="preset-btn" data-offset="0">现在</button>
+        <button class="preset-btn" data-offset="60">1分钟</button>
+        <button class="preset-btn" data-offset="300">5分钟</button>
+        <button class="preset-btn" data-offset="1800">30分钟</button>
+        <button class="preset-btn" data-offset="3600">1小时</button>
+        <button class="preset-btn" data-offset="21600">6小时</button>
+      </div>
+      <div class="time-input-group">
+        <input type="datetime-local" id="time-input" step="1" placeholder="年/月/日 时:分:秒">
+        <button class="go-btn" id="go-btn">跳转</button>
+      </div>
+    </div>
+    <div class="time-right">
+      <span class="refresh-label">刷新</span>
+      <div class="refresh-btns">
+        <button class="refresh-btn" data-interval="1">1秒</button>
+        <button class="refresh-btn" data-interval="2">2秒</button>
+        <button class="refresh-btn" data-interval="5">5秒</button>
+        <button class="refresh-btn" data-interval="60">1分</button>
+        <button class="refresh-btn" data-interval="300">5分</button>
+        <button class="refresh-btn" data-interval="600">10分</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="detail-container" id="detail-container">
+    <div class="no-snapshot" id="no-snapshot">
+      <div class="ns-box">
+        <div class="ns-icon">&#128202;</div>
+        <div class="ns-text">点击热力图查看当时的进程详情</div>
+        <div class="ns-hint">拖拽缩放、方向键移动，或在下方选择时间点</div>
+      </div>
+    </div>
+    <div id="snapshot-content" style="display:none" class="fade-in">
+      <div class="snapshot-info">
+        <div class="snap-header">
+          <div class="clock-icon">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </div>
+          <div>
+            <div class="snap-time" id="snap-time"></div>
+          </div>
+        </div>
+        <div class="sys-stats">
+          <div class="stat-card cpu-card">
+            <div class="sc-icon">C</div>
+            <div class="sc-body"><div class="sc-label">CPU</div><div class="sc-value" id="snap-cpu"></div><div class="sc-bar"><div class="sc-bar-fill" id="snap-cpu-bar"></div></div></div>
+          </div>
+          <div class="stat-card mem-card">
+            <div class="sc-icon">存</div>
+            <div class="sc-body"><div class="sc-label">内存</div><div class="sc-value" id="snap-mem"></div><div class="sc-bar"><div class="sc-bar-fill" id="snap-mem-bar"></div></div></div>
+          </div>
+          <div class="stat-card gpu-card">
+            <div class="sc-icon">G</div>
+            <div class="sc-body"><div class="sc-label"><span class="sc-tip" data-tip="最忙 GPU 引擎的利用率（按引擎类型聚合，与任务管理器口径一致）">GPU</span></div><div class="sc-value" id="snap-gpu"></div><div class="sc-bar"><div class="sc-bar-fill" id="snap-gpu-bar"></div></div></div>
+          </div>
+          <div class="stat-card dr-card">
+            <div class="sc-icon">读</div>
+            <div class="sc-body"><div class="sc-label"><span class="sc-tip" data-tip="物理磁盘读取速度（不含缓存命中）">磁盘读</span></div><div class="sc-value" id="snap-dr"></div></div>
+          </div>
+          <div class="stat-card dw-card">
+            <div class="sc-icon">写</div>
+            <div class="sc-body"><div class="sc-label"><span class="sc-tip" data-tip="物理磁盘写入速度（不含缓存命中）">磁盘写</span></div><div class="sc-value" id="snap-dw"></div></div>
+          </div>
+          <div class="stat-card nu-card">
+            <div class="sc-icon">&#8593;</div>
+            <div class="sc-body"><div class="sc-label"><span class="sc-tip" data-tip="上传速度（所有网卡合计，不含回环）">上传</span></div><div class="sc-value" id="snap-nu"></div></div>
+          </div>
+          <div class="stat-card nd-card">
+            <div class="sc-icon">&#8595;</div>
+            <div class="sc-body"><div class="sc-label"><span class="sc-tip" data-tip="下载速度（所有网卡合计，不含回环）">下载</span></div><div class="sc-value" id="snap-nd"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="attribution-panel" id="attribution-panel" style="display:none">
+        <div class="attr-head">
+          <span class="attr-title">飙升归因</span>
+          <span class="attr-sub" id="attr-sub"></span>
+          <button class="attr-close" id="attr-close" title="关闭归因面板">×</button>
+        </div>
+        <div class="attr-sys" id="attr-sys"></div>
+        <div class="attr-cards" id="attr-cards"></div>
+        <div class="attr-new" id="attr-new"></div>
+      </div>
+      <div class="proc-toolbar">
+        <span class="proc-count" id="proc-count">进程列表</span>
+        <input type="text" class="proc-search" id="proc-search" placeholder="搜索进程名或 PID...">
+        <button class="export-btn" id="export-csv" title="导出当前时间范围的数据为 CSV">导出 CSV</button>
+      </div>
+      <div class="table-wrap">
+        <div class="table-scroll">
+          <table class="process-table">
+            <thead>
+              <tr>
+                <th data-sort="cpu">CPU% <span class="sort-arrow">&#9660;</span></th>
+                <th data-sort="mem">内存 <span class="sort-arrow">&#9650;</span></th>
+                <th data-sort="ior"><span class="th-tip" data-tip="总 I/O：磁盘 + 网络 + 缓存 + 管道">IO 读</span> <span class="sort-arrow">&#9650;</span></th>
+                <th data-sort="iow"><span class="th-tip" data-tip="总 I/O：磁盘 + 网络 + 缓存 + 管道">IO 写</span> <span class="sort-arrow">&#9650;</span></th>
+                <th data-sort="pid">PID <span class="sort-arrow">&#9650;</span></th>
+                <th data-sort="name">名称 <span class="sort-arrow">&#9650;</span></th>
+                <th style="min-width:160px">状态</th>
+              </tr>
+            </thead>
+            <tbody id="process-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="loading" id="snap-loading" style="display:none"><div class="spinner"></div><div class="spinner-text">正在加载快照...</div></div>
+    <div class="error-box" id="snap-error" style="display:none">
+      <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+      <span id="error-text"></span>
+      <button class="err-archive-btn" id="err-to-archive" style="display:none">去历史分析 →</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="hist-modal" style="display:none">
+  <div class="modal-win">
+    <div class="modal-head">
+      <div class="modal-title">
+        <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 12l4-5 3 4 5-6"/></svg>
+        <span>历史记录与系统分析</span>
+      </div>
+      <button class="modal-close" id="hist-close" title="关闭">×</button>
+    </div>
+    <div class="modal-toolbar">
+      <label>日期</label>
+      <select id="ha-date"></select>
+      <label>时段</label>
+      <select id="ha-window">
+        <option value="0">全天</option>
+        <option value="3600">最近 1 小时</option>
+        <option value="10800">最近 3 小时</option>
+        <option value="21600">最近 6 小时</option>
+      </select>
+      <button class="ha-btn" id="ha-load">分析</button>
+      <span class="ha-range" id="ha-range"></span>
+    </div>
+    <div class="modal-body" id="ha-body">
+      <div class="ha-placeholder" id="ha-placeholder">选择日期后点击"分析"，系统会统计该时段的卡顿情况、定位元凶指标与高频进程</div>
+      <div id="ha-content" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">SysTraceMon v1.2.0 &middot; 轻量系统性能历史监控 &middot; 本地运行，数据不出机</div>
+</div>
+
+<script src="ha.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

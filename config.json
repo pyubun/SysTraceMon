@@ -1,0 +1,14 @@
+{
+  "port": 26616,
+  "interval_ms": 1000,
+  "heatmap_capacity": 86400,
+  "snapshot_capacity": 7200,
+  "max_processes": 500,
+  "flush_interval_ms": 10000,
+  "archive_retention_days": 7,
+  "archive_top_processes": 50,
+  "log_level": "info",
+  "data_dir": "./data",
+  "persist": true,
+  "foreground": true
+}
